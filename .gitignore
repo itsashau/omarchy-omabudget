@@ -22,3 +22,6 @@ triggers.json
 *~
 .DS_Store
 .lintroot/
+
+# Real bank exports — never commit
+testdata/private/
