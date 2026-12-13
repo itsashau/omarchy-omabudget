@@ -65,6 +65,8 @@ planning:
 
   report spending     categories ranked against the period before; -period, or -from and -to
   report metrics      average per day, projected period end, runway, fixed share
+  import revolut FILE a bank's CSV export, previewed and confirmed; -dry-run, -yes
+                      rows already imported are recognised and skipped
   export -o PATH      the ledger as a plain-text journal; -format csv for rows
   backup -o PATH      a consistent copy of the database
                       plan a category for the period; 0 removes the line
@@ -184,6 +186,8 @@ func main() {
 		err = runBudget(args)
 	case "report":
 		err = runReport(args)
+	case "import":
+		err = runImport(args)
 	case "export":
 		err = runExport(args)
 	case "backup":

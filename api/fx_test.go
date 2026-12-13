@@ -92,6 +92,7 @@ func TestNothingFetchesOnItsOwn(t *testing.T) {
 		"DELETE /api/categories/{id...}":      {{"/api/categories/nope", nil}},
 		"POST /api/categories/translate":      {{"/api/categories/translate", map[string]any{"language": "en", "dryRun": true}}, {"/api/categories/translate", map[string]any{"language": "en"}}},
 		"GET /api/settings":                   {{"/api/settings", nil}},
+		"POST /api/import":                    {{"/api/import", map[string]any{"source": "revolut", "path": "~/nope.csv"}}},
 		"PUT /api/settings":                   {{"/api/settings", map[string]any{"baseCurrency": "USD"}}, {"/api/settings", map[string]any{"rateSource": "frankfurter", "rateSourceUrl": "http://127.0.0.1:9/v1/latest"}}, {"/api/settings", map[string]any{"rateSource": "ecb"}}},
 		"GET /api/payees":                     {{"/api/payees", nil}},
 		"PUT /api/payees/{id}":                {{"/api/payees/nope", map[string]any{"name": "Nope"}}},

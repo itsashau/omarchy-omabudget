@@ -11,15 +11,15 @@ import (
 
 // ImportResult is what applying a plan did, or, on a dry run, would do.
 type ImportResult struct {
-	Committed   bool
-	NewAccounts []ImportAccount
-	New         []ImportEntry
+	Committed   bool            `json:"committed"`
+	NewAccounts []ImportAccount `json:"newAccounts"`
+	New         []ImportEntry   `json:"new"`
 	// Duplicates counts entries already imported from an earlier export.
-	Duplicates int
+	Duplicates int `json:"duplicates"`
 	// Uncategorised counts new entries, transfers aside, that no category
 	// was found for: what is left to sort by hand.
-	Uncategorised int
-	Skipped       []ImportSkip
+	Uncategorised int          `json:"uncategorised"`
+	Skipped       []ImportSkip `json:"skipped"`
 }
 
 // Import applies a plan. With commit false nothing is written and the result
