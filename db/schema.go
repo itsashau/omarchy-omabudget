@@ -252,6 +252,22 @@ var migrations = []migration{
 		},
 		after: labelRateSources,
 	},
+	{
+		version: 6,
+		name:    "import fingerprints",
+		statements: []string{
+			// One row per bank export row ever imported, so the same row in
+			// a later, overlapping export is recognised and not imported
+			// twice. A transfer the bank shows as two rows has two. The
+			// fingerprint outlives its transaction: one deleted and swept
+			// from the recycle bin must not come back with the next import.
+			`CREATE TABLE import_fingerprints (
+				fingerprint    TEXT PRIMARY KEY,
+				transaction_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
+				imported_at    TEXT NOT NULL
+			)`,
+		},
+	},
 }
 
 // startingRates is what the seeding before version 5 filed: one unit of each

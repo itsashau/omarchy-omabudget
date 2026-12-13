@@ -379,6 +379,13 @@ type Transaction struct {
 // caller left blank (date, currency from the account, base amount from the
 // rate) and enforces the spec 11 rules that block a save.
 func (l *Ledger) Add(ctx context.Context, t Transaction) (Transaction, error) {
+	return l.add(ctx, t, nil)
+}
+
+// add is Add with a step of the caller's run inside the same database
+// transaction, once the row is written, so the two land together or not at
+// all. The importer uses it to file the export rows a transaction came from.
+func (l *Ledger) add(ctx context.Context, t Transaction, also func(tx *sql.Tx, id string) error) (Transaction, error) {
 	if err := l.prepare(ctx, &t); err != nil {
 		return Transaction{}, err
 	}
@@ -409,6 +416,11 @@ func (l *Ledger) Add(ctx context.Context, t Transaction) (Transaction, error) {
 	}
 	if err := l.writeLines(ctx, tx, &t); err != nil {
 		return Transaction{}, err
+	}
+	if also != nil {
+		if err := also(tx, t.ID); err != nil {
+			return Transaction{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Transaction{}, err
