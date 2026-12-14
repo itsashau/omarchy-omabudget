@@ -124,3 +124,21 @@ func TestImportTakesPayPalAndPairsItWithRevolut(t *testing.T) {
 		t.Errorf("paypal preview = %s, want the purchase new and the top-up paired", body)
 	}
 }
+
+func TestImportWithoutASourceTellsTheBankItself(t *testing.T) {
+	s, _ := newTestServer(t, 1)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "paypal.CSV"), []byte(paypalExport), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, body := call(t, s, http.MethodPost, "/api/import", map[string]any{"path": "~/paypal.CSV"})
+	var out struct {
+		Source string            `json:"source"`
+		New    []json.RawMessage `json:"new"`
+	}
+	_ = json.Unmarshal(body, &out)
+	if code != http.StatusOK || out.Source != "paypal" || len(out.New) != 2 {
+		t.Errorf("no source: %d %s, want the PayPal file read as paypal", code, body)
+	}
+}

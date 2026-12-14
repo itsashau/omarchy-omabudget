@@ -21,8 +21,10 @@ const previewRows = 15
 
 // runImport reads a bank's CSV export into the ledger:
 //
-//	omabudget import revolut ~/Downloads/account-statement.csv
+//	omabudget import ~/Downloads/account-statement.csv
 //	omabudget import paypal ~/Downloads/PAYPALID-CSR-....CSV -dry-run
+//
+// The bank is told from the file's header; naming it insists on that one.
 //
 // It shows what the file would add and asks before writing anything. Rows
 // already imported from an earlier export are recognised and left alone, and
@@ -37,13 +39,18 @@ func runImport(args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(positional) != 2 {
-		return fmt.Errorf("usage: omabudget import revolut|paypal FILE [-dry-run] [-yes]")
+	var source, file string
+	switch len(positional) {
+	case 1:
+		file = positional[0]
+	case 2:
+		source, file = positional[0], positional[1]
+	default:
+		return fmt.Errorf("usage: omabudget import [revolut|paypal] FILE [-dry-run] [-yes]")
 	}
-	source := positional[0]
 	// The daemon resolves a relative path against the home directory; the
 	// person typing means the directory they are in.
-	path, err := filepath.Abs(positional[1])
+	path, err := filepath.Abs(file)
 	if err != nil {
 		return err
 	}
@@ -118,7 +125,7 @@ func runImport(args []string) error {
 
 // printImport is the preview: what committing would do.
 func printImport(file string, res domain.ImportResult) {
-	fmt.Println(file)
+	fmt.Printf("%s (%s)\n", file, bankName(res.Source))
 	if len(res.NewAccounts) > 0 {
 		fmt.Printf("\nNew accounts (%d):\n", len(res.NewAccounts))
 		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
@@ -189,6 +196,17 @@ func printNotes(heading string, notes []domain.ImportSkip) {
 			fmt.Printf("  %s\n", n.Reason)
 		}
 	}
+}
+
+// bankName is how the preview names the kind of export it read.
+func bankName(source string) string {
+	switch source {
+	case "revolut":
+		return "Revolut statement"
+	case "paypal":
+		return "PayPal activity"
+	}
+	return source
 }
 
 func truncate(s string, n int) string {

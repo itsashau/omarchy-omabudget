@@ -14,6 +14,8 @@ import (
 
 // ImportResult is what applying a plan did, or, on a dry run, would do.
 type ImportResult struct {
+	// Source is the bank the export was read as.
+	Source      string          `json:"source"`
 	Committed   bool            `json:"committed"`
 	NewAccounts []ImportAccount `json:"newAccounts"`
 	New         []ImportEntry   `json:"new"`
@@ -45,7 +47,7 @@ type importStep struct {
 // Import applies a plan. With commit false nothing is written and the result
 // is the preview: what committing would do.
 func (l *Ledger) Import(ctx context.Context, p ImportPlan, commit bool) (ImportResult, error) {
-	res := ImportResult{Committed: commit, Skipped: p.Skipped, Flagged: p.Flagged}
+	res := ImportResult{Source: p.Source, Committed: commit, Skipped: p.Skipped, Flagged: p.Flagged}
 	cats, err := l.newCategoryFinder(ctx)
 	if err != nil {
 		return ImportResult{}, err

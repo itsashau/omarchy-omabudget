@@ -14,7 +14,8 @@ import (
 )
 
 type importIn struct {
-	// Source names the bank whose export this is: "revolut" or "paypal".
+	// Source names the bank whose export this is, "revolut" or "paypal";
+	// left out, it is told from the file's header.
 	Source string `json:"source"`
 	// Path is the export, inside the home directory, like export's.
 	Path string `json:"path"`
@@ -41,7 +42,12 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &in) {
 		return
 	}
-	parse, known := parsers[strings.ToLower(strings.TrimSpace(in.Source))]
+	source := strings.ToLower(strings.TrimSpace(in.Source))
+	parse, known := parsers[source]
+	if source == "" {
+		// No bank named: the header says whose export it is.
+		parse, known = func(b []byte) (domain.ImportPlan, error) { return importer.Parse(bytes.NewReader(b)) }, true
+	}
 	if !known {
 		s.fail(w, fmt.Errorf("source %q: the banks known are %s", in.Source,
 			strings.Join(slices.Sorted(maps.Keys(parsers)), ", ")))

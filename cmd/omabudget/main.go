@@ -65,8 +65,9 @@ planning:
 
   report spending     categories ranked against the period before; -period, or -from and -to
   report metrics      average per day, projected period end, runway, fixed share
-  import revolut|paypal FILE
+  import [revolut|paypal] FILE
                       a bank's CSV export, previewed and confirmed; -dry-run, -yes
+                      the bank is told from the file when not named
                       rows already imported are skipped; PayPal top-ups pair with card payments
   export -o PATH      the ledger as a plain-text journal; -format csv for rows
   backup -o PATH      a consistent copy of the database
