@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 
@@ -27,6 +28,12 @@ func (l *Ledger) Get(ctx context.Context, id string) (Transaction, error) {
 // a row following the table keeps following it, at its new date if that
 // moved.
 func (l *Ledger) Update(ctx context.Context, t Transaction) (Transaction, error) {
+	return l.update(ctx, t, nil)
+}
+
+// update is Update with a step of the caller's run inside the same database
+// transaction, as add is to Add.
+func (l *Ledger) update(ctx context.Context, t Transaction, also func(tx *sql.Tx) error) (Transaction, error) {
 	cur, err := l.Get(ctx, t.ID)
 	if err != nil {
 		return Transaction{}, err
@@ -72,6 +79,11 @@ func (l *Ledger) Update(ctx context.Context, t Transaction) (Transaction, error)
 	}
 	if err := l.writeLines(ctx, tx, &t); err != nil {
 		return Transaction{}, err
+	}
+	if also != nil {
+		if err := also(tx); err != nil {
+			return Transaction{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return Transaction{}, err

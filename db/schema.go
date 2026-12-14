@@ -261,11 +261,18 @@ var migrations = []migration{
 			// twice. A transfer the bank shows as two rows has two. The
 			// fingerprint outlives its transaction: one deleted and swept
 			// from the recycle bin must not come back with the next import.
+			//
+			// match is set while the row waits for its other half in another
+			// bank's export (a card's payment to a wallet, the wallet's top-up
+			// from that card) and cleared once the two are paired, so neither
+			// is paired twice.
 			`CREATE TABLE import_fingerprints (
 				fingerprint    TEXT PRIMARY KEY,
 				transaction_id TEXT REFERENCES transactions(id) ON DELETE SET NULL,
-				imported_at    TEXT NOT NULL
+				imported_at    TEXT NOT NULL,
+				match          TEXT NOT NULL DEFAULT ''
 			)`,
+			`CREATE INDEX import_fingerprints_match ON import_fingerprints(match) WHERE match <> ''`,
 		},
 	},
 }
