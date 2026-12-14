@@ -60,6 +60,9 @@ type ImportEntry struct {
 	// Match is MatchCardTopUp or MatchCardPayment where the entry may pair
 	// with one from another bank's export.
 	Match string `json:"match,omitempty"`
+	// PairedWith names, on an entry Import paired, the transaction already
+	// in the ledger it completes: its account and the bank's wording.
+	PairedWith string `json:"pairedWith,omitempty"`
 }
 
 // ImportSkip is a row the plan leaves out, and why.

@@ -71,6 +71,9 @@ func (l *Ledger) Import(ctx context.Context, p ImportPlan, commit bool) (ImportR
 			case 0:
 			case 1:
 				claimed[partners[0]] = true
+				if e.PairedWith, err = l.describe(ctx, partners[0]); err != nil {
+					return ImportResult{}, err
+				}
 				res.Paired = append(res.Paired, e)
 				steps = append(steps, importStep{entry: e, pairWith: partners[0]})
 				continue
@@ -240,6 +243,31 @@ func (l *Ledger) partners(ctx context.Context, e ImportEntry, claimed map[string
 		}
 	}
 	return out, rows.Err()
+}
+
+// describe names a transaction for a person checking a pairing: the account
+// it is on and the bank's wording for it.
+func (l *Ledger) describe(ctx context.Context, id string) (string, error) {
+	t, err := l.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	a, err := l.Account(ctx, t.AccountID)
+	if err != nil {
+		return "", err
+	}
+	what := t.Description
+	if what == "" {
+		what = t.PayeeName
+	}
+	if what == "" && t.Kind == Transfer {
+		counter, err := l.Account(ctx, t.CounterAccountID)
+		if err != nil {
+			return "", err
+		}
+		return a.Name + " → " + counter.Name, nil
+	}
+	return fmt.Sprintf("%s: %q", a.Name, what), nil
 }
 
 // imported reports whether any of an entry's export rows came in before.

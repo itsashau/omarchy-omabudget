@@ -22,10 +22,12 @@ const previewRows = 15
 // runImport reads a bank's CSV export into the ledger:
 //
 //	omabudget import revolut ~/Downloads/account-statement.csv
-//	omabudget import revolut statement.csv -dry-run
+//	omabudget import paypal ~/Downloads/PAYPALID-CSR-....CSV -dry-run
 //
 // It shows what the file would add and asks before writing anything. Rows
-// already imported from an earlier export are recognised and left alone.
+// already imported from an earlier export are recognised and left alone, and
+// a PayPal top-up from a card is paired with that card's payment, whichever
+// file comes first.
 func runImport(args []string) error {
 	fs := flag.NewFlagSet("import", flag.ExitOnError)
 	c := bind(fs)
@@ -36,7 +38,7 @@ func runImport(args []string) error {
 		return err
 	}
 	if len(positional) != 2 {
-		return fmt.Errorf("usage: omabudget import revolut FILE [-dry-run] [-yes]")
+		return fmt.Errorf("usage: omabudget import revolut|paypal FILE [-dry-run] [-yes]")
 	}
 	source := positional[0]
 	// The daemon resolves a relative path against the home directory; the
@@ -63,7 +65,8 @@ func runImport(args []string) error {
 	if err != nil {
 		return err
 	}
-	if c.json && (*dryRun || len(preview.New) == 0) {
+	changes := len(preview.New) + len(preview.Paired)
+	if c.json && (*dryRun || changes == 0) {
 		return client.PrintJSON(preview)
 	}
 	if !c.json {
@@ -72,14 +75,18 @@ func runImport(args []string) error {
 	if *dryRun {
 		return nil
 	}
-	if len(preview.New) == 0 {
+	if changes == 0 {
 		if !c.json {
 			fmt.Println("Nothing new to import.")
 		}
 		return nil
 	}
 	if !*yes {
-		fmt.Printf("Import %d transaction(s)? [y/N] ", len(preview.New))
+		question := fmt.Sprintf("Import %d transaction(s)", len(preview.New))
+		if n := len(preview.Paired); n > 0 {
+			question += fmt.Sprintf(" and pair %d", n)
+		}
+		fmt.Print(question + "? [y/N] ")
 		answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			fmt.Println("Nothing imported.")
@@ -95,6 +102,9 @@ func runImport(args []string) error {
 		return client.PrintJSON(done)
 	}
 	fmt.Printf("Imported %d transaction(s)", len(done.New))
+	if len(done.Paired) > 0 {
+		fmt.Printf(", paired %d", len(done.Paired))
+	}
 	if len(done.NewAccounts) > 0 {
 		fmt.Printf(" and created %d account(s)", len(done.NewAccounts))
 	}
@@ -119,8 +129,8 @@ func printImport(file string, res domain.ImportResult) {
 		tw.Flush()
 	}
 
-	fmt.Printf("\nTransactions: %d new, %d already imported, %d uncategorised\n",
-		len(res.New), res.Duplicates, res.Uncategorised)
+	fmt.Printf("\nTransactions: %d new, %d paired, %d already imported, %d uncategorised\n",
+		len(res.New), len(res.Paired), res.Duplicates, res.Uncategorised)
 	if len(res.New) > 0 {
 		// Banks list rows in their own order (Revolut groups them by
 		// product); the preview reads by date.
@@ -148,13 +158,37 @@ func printImport(file string, res domain.ImportResult) {
 		}
 	}
 
-	if len(res.Skipped) > 0 {
-		fmt.Printf("\nSkipped (%d):\n", len(res.Skipped))
-		for _, s := range res.Skipped {
-			fmt.Printf("  line %d: %s\n", s.Line, s.Reason)
+	if len(res.Paired) > 0 {
+		fmt.Printf("\nPaired (%d): each completes a transaction already in the ledger\n", len(res.Paired))
+		for _, e := range res.Paired {
+			// A card's payment, completing a wallet top-up already waiting.
+			what := fmt.Sprintf("%s: %q → the top-up waiting to be matched", e.Account, e.Description)
+			if e.Match == domain.MatchCardTopUp {
+				// A wallet's top-up, turning the card's payment into a transfer.
+				what = fmt.Sprintf("%s top-up ← %s, now a transfer", e.CounterAccount, e.PairedWith)
+			}
+			fmt.Printf("  %s  %10s  %s\n", e.Date, money.New(-e.Amount, "AUD").Format(), what)
 		}
 	}
+
+	printNotes("Check", res.Flagged)
+	printNotes("Skipped", res.Skipped)
 	fmt.Println()
+}
+
+// printNotes lists rows worth a word, under a heading.
+func printNotes(heading string, notes []domain.ImportSkip) {
+	if len(notes) == 0 {
+		return
+	}
+	fmt.Printf("\n%s (%d):\n", heading, len(notes))
+	for _, n := range notes {
+		if n.Line > 0 {
+			fmt.Printf("  line %d: %s\n", n.Line, n.Reason)
+		} else {
+			fmt.Printf("  %s\n", n.Reason)
+		}
+	}
 }
 
 func truncate(s string, n int) string {

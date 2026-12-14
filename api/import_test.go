@@ -89,3 +89,38 @@ func TestImportRefusesWhatItCannotRead(t *testing.T) {
 		}
 	}
 }
+
+// A made-up PayPal download: one purchase funded from the Revolut card.
+const paypalExport = "\ufeff\"Date\",\"Time\",\"Time Zone\",\"Description\",\"Currency\",\"Gross\",\"Fee\",\"Net\",\"Balance\",\"Transaction ID\",\"From email\",\"Name\",\"Bank Name\",\"Bank Account\",\"Shipping and handling amount\",\"GST\",\"Invoice ID\",\"Reference Txn ID\"\n" +
+	"\"2/11/2026\",\"08:00:05\",\"Australia/Brisbane\",\"General payment\",\"AUD\",\"-5.00\",\"0.00\",\"-5.00\",\"-5.00\",\"PAY1\",\"\",\"Corner Store Online\",\"\",\"\",\"0.00\",\"\",\"\",\"\"\n" +
+	"\"2/11/2026\",\"08:00:05\",\"Australia/Brisbane\",\"General card deposit\",\"AUD\",\"5.00\",\"0.00\",\"5.00\",\"0.00\",\"DEP1\",\"\",\"\",\"\",\"\",\"0.00\",\"\",\"\",\"PAY1\"\n"
+
+func TestImportTakesPayPalAndPairsItWithRevolut(t *testing.T) {
+	s, _ := newTestServer(t, 1)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	for name, body := range map[string]string{"statement.csv": revolutExport, "paypal.CSV": paypalExport} {
+		if err := os.WriteFile(filepath.Join(home, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, body := call(t, s, http.MethodPost, "/api/import",
+		map[string]any{"source": "revolut", "path": "~/statement.csv", "commit": true}); code != http.StatusOK {
+		t.Fatalf("revolut: %d %s", code, body)
+	}
+
+	code, body := call(t, s, http.MethodPost, "/api/import", map[string]any{"source": "paypal", "path": "~/paypal.CSV"})
+	if code != http.StatusOK {
+		t.Fatalf("paypal preview: %d %s", code, body)
+	}
+	var out struct {
+		New    []json.RawMessage `json:"new"`
+		Paired []json.RawMessage `json:"paired"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.New) != 1 || len(out.Paired) != 1 {
+		t.Errorf("paypal preview = %s, want the purchase new and the top-up paired", body)
+	}
+}

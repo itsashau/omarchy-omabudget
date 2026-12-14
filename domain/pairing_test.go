@@ -66,7 +66,11 @@ func TestPayPalAfterRevolutTurnsTheCardPaymentIntoATransfer(t *testing.T) {
 	res := mustImport(t, l, paypalSide())
 
 	if len(res.Paired) != 1 || len(res.New) != 1 {
-		t.Errorf("paypal import: %d paired, %d new; want 1 and 1", len(res.Paired), len(res.New))
+		t.Fatalf("paypal import: %d paired, %d new; want 1 and 1", len(res.Paired), len(res.New))
+	}
+	// The preview says what each half was paired with, so it can be checked.
+	if got := res.Paired[0].PairedWith; got != `Revolut Pockets: "Steam"` {
+		t.Errorf("paired with %q", got)
 	}
 	total, payees := spending(t, l)
 	if total != -1799 || len(payees) != 1 || payees[0] != "Game Shop" {

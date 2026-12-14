@@ -3,7 +3,9 @@ package api
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/karamble/omarchy-omabudget/domain"
@@ -12,7 +14,7 @@ import (
 )
 
 type importIn struct {
-	// Source names the bank whose export this is: "revolut".
+	// Source names the bank whose export this is: "revolut" or "paypal".
 	Source string `json:"source"`
 	// Path is the export, inside the home directory, like export's.
 	Path string `json:"path"`
@@ -24,6 +26,7 @@ type importIn struct {
 // parsers are the banks an export can be read from.
 var parsers = map[string]func([]byte) (domain.ImportPlan, error){
 	"revolut": func(b []byte) (domain.ImportPlan, error) { return importer.ParseRevolut(bytes.NewReader(b)) },
+	"paypal":  func(b []byte) (domain.ImportPlan, error) { return importer.ParsePayPal(bytes.NewReader(b)) },
 }
 
 // handleImport previews or applies a bank's CSV export. The file is read by
@@ -40,7 +43,8 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 	parse, known := parsers[strings.ToLower(strings.TrimSpace(in.Source))]
 	if !known {
-		s.fail(w, fmt.Errorf("source %q: the banks known are revolut", in.Source))
+		s.fail(w, fmt.Errorf("source %q: the banks known are %s", in.Source,
+			strings.Join(slices.Sorted(maps.Keys(parsers)), ", ")))
 		return
 	}
 	dir, name, err := userFile(in.Path)
