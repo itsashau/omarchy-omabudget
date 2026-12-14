@@ -14,6 +14,7 @@ Item {
     || currencyField.activeFocus || rateField.activeFocus || rateDateField.activeFocus
     || (arming.item ? arming.item.formFocused === true : false)
     || (payeeEditor.item ? payeeEditor.item.formFocused === true : false)
+    || (sortSheet.item ? sortSheet.item.formFocused === true : false)
 
   readonly property color fg: app ? app.foreground : Commons.Color.foreground
   readonly property color dim: app ? app.dim : Commons.Color.foreground
@@ -290,6 +291,7 @@ Item {
       if (e.key === Qt.Key_Escape) { view.closePayee(); return true }
       return false
     }
+    if (sortSheet.active) return sortSheet.item ? sortSheet.item.handleKey(e) : false
     if (e.key === Qt.Key_Tab && e.modifiers === Qt.NoModifier) {
       view.pane = view.panes[(view.panes.indexOf(view.pane) + 1) % view.panes.length]
       return true
@@ -307,6 +309,9 @@ Item {
         return true
       case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_E:
         view.openPayee(view.currentPayee)
+        return true
+      case Qt.Key_U:
+        sortSheet.active = true
         return true
       }
       return false
@@ -1093,6 +1098,22 @@ Item {
       view.closeEditor()
     }
     onCanceled: { confirm.opened = false; confirm.cat = null; confirm.rate = null; view.forceActiveFocus() }
+  }
+
+  // Payees with rows left uncategorised, sorted one payee at a time.
+  Loader {
+    id: sortSheet
+    anchors.top: parent.top
+    anchors.right: parent.right
+    width: Math.min(parent.width, Style.space(620))
+    active: false
+    z: 11
+    source: "../components/SortPayeesSheet.qml"
+    onLoaded: {
+      item.app = view.app
+      item.closed.connect(function () { sortSheet.active = false; view.forceActiveFocus() })
+      Qt.callLater(function () { if (sortSheet.item) sortSheet.item.focusFirst() })
+    }
   }
 
   Loader {

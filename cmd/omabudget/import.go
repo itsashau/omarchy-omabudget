@@ -49,7 +49,11 @@ func runImport(args []string) error {
 		return fmt.Errorf("usage: omabudget import [revolut|paypal] FILE [-dry-run] [-yes]")
 	}
 	// The daemon resolves a relative path against the home directory; the
-	// person typing means the directory they are in.
+	// person typing means the directory they are in. A leading ~ is the
+	// home directory even with no shell to expand it, as from the app.
+	if home, err := os.UserHomeDir(); err == nil && (file == "~" || strings.HasPrefix(file, "~/")) {
+		file = filepath.Join(home, strings.TrimPrefix(file, "~"))
+	}
 	path, err := filepath.Abs(file)
 	if err != nil {
 		return err

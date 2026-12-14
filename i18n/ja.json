@@ -539,7 +539,7 @@
     "manage.everyTime": "毎回",
     "manage.until": "%1 まで",
     "manage.by": "%1 による",
-    "manage.footPayees": "j k 移動   Enter 名前変更・別名・統合・削除   Tab レート",
+    "manage.footPayees": "j k 移動   Enter 名前変更・別名・統合・削除   u 未分類を整理   Tab レート",
     "manage.footAlerts": "j k 移動   a 設定   Enter 変更   x 解除   Tab カテゴリ",
     "manage.footRates": "j k 移動   Enter 日付   a 追加   x 削除   Tab カテゴリ   レートはあなたが入力したもの、または設定の「今すぐ取得」が記録したものです",
     "manage.footCats": "j k 移動   Enter 編集   a 新規   x アーカイブまたは復元   / 検索   Tab 支払先",

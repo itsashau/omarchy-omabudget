@@ -1,17 +1,22 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../components"
 import "../i18n"
 
-// Data and privacy: where the data is, how to take it with you, and how to
-// remove it. Exports and backups are written by the daemon, inside home.
+// Data: bringing a bank's export in, where the data is, how to take it with
+// you, and how to remove it. Imports are read, and exports and backups
+// written, by the daemon, inside home.
 Item {
   id: view
   property var app: null
   readonly property bool formFocused: exportPath.activeFocus || backupPath.activeFocus || formatGroup.activeFocus
+    || importPath.activeFocus
+    || (importSheet.item ? importSheet.item.formFocused === true : false)
+    || (sortSheet.item ? sortSheet.item.formFocused === true : false)
 
   readonly property color fg: app ? app.foreground : Commons.Color.foreground
   readonly property color dim: app ? app.dim : Commons.Color.foreground
@@ -62,9 +67,57 @@ Item {
     app.run(["backup", "-o", p], I18n.tf("privacy.toast.backedUp", [p]))
   }
 
+  // ---- import
+
+  // Preview a file: the sheet reads it and asks before anything is written.
+  function openImport(path) {
+    var p = String(path || "").trim()
+    if (p === "") { importPath.forceActiveFocus(); return }
+    importPath.text = p
+    importSheet.path = p
+    importSheet.active = true
+  }
+  function closeImport() {
+    importSheet.active = false
+    view.forceActiveFocus()
+  }
+  function openSort() {
+    sortSheet.active = true
+  }
+  function closeSort() {
+    sortSheet.active = false
+    view.forceActiveFocus()
+  }
+  function chooseFile() {
+    if (!chooser.running) chooser.running = true
+  }
+
+  // Omarchy's own file chooser, through the desktop portal. It needs the
+  // session bus, which the helper's cleared environment leaves out, so this
+  // one process keeps the desktop's environment. Exit 1 is nothing chosen.
+  Process {
+    id: chooser
+    command: ["/usr/share/omarchy/bin/omarchy-file-select", "--title", I18n.t("import.chooserTitle"), "--extensions", "csv"]
+    property string picked: ""
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: chooser.picked = String(text || "").trim().split("\n")[0]
+    }
+    onExited: function (code, status) {
+      if (code === 0 && chooser.picked !== "") view.openImport(chooser.picked)
+      else if (code !== 1 && view.app) view.app.lastError = I18n.t("import.err.chooser")
+      chooser.picked = ""
+    }
+  }
+
   function handleKey(e) {
+    if (importSheet.active) return importSheet.item ? importSheet.item.handleKey(e) : false
+    if (sortSheet.active) return sortSheet.item ? sortSheet.item.handleKey(e) : false
     if (e.modifiers !== Qt.NoModifier) return false
     switch (e.key) {
+    case Qt.Key_I: view.chooseFile(); return true
+    case Qt.Key_P: importPath.forceActiveFocus(); importPath.selectAll(); return true
+    case Qt.Key_S: view.openSort(); return true
     case Qt.Key_E: exportPath.forceActiveFocus(); exportPath.selectAll(); return true
     case Qt.Key_B: backupPath.forceActiveFocus(); backupPath.selectAll(); return true
     }
@@ -203,6 +256,27 @@ Item {
 
             app: view.app
             width: parent.width
+            title: I18n.t("import.cardTitle")
+            Note { width: parent.width; text: I18n.t("import.cardNote") }
+            Row {
+              spacing: Style.space(8)
+              Go { text: I18n.tf("import.ChooseFile", ["i"]); onClicked: view.chooseFile() }
+              Go { text: I18n.tf("import.SortPayees", ["s"]); onClicked: view.openSort() }
+            }
+            Caption { text: I18n.t("import.OrTypeAPath"); topPadding: Style.space(4) }
+            PathField {
+              id: importPath
+              width: parent.width
+              placeholderText: "~/Downloads/account-statement.csv"
+              Keys.onReturnPressed: view.openImport(importPath.text)
+              Keys.onEnterPressed: view.openImport(importPath.text)
+            }
+          }
+
+          TitledCard {
+
+            app: view.app
+            width: parent.width
             title: I18n.t("privacy.Export")
             Note { width: parent.width; text: I18n.t("privacy.APlainTextJournalThat") }
             ButtonGroup {
@@ -255,6 +329,43 @@ Item {
           }
         }
       }
+    }
+  }
+
+  Loader {
+    id: importSheet
+    property string path: ""
+    anchors.top: parent.top
+    anchors.right: parent.right
+    width: Math.min(parent.width, Style.space(760))
+    active: false
+    z: 10
+    source: "../components/ImportSheet.qml"
+    onLoaded: {
+      item.app = view.app
+      item.path = importSheet.path
+      item.closed.connect(view.closeImport)
+      // Straight on to the payees left to sort, when there are any.
+      item.imported.connect(function (uncategorised) {
+        view.closeImport()
+        if (uncategorised > 0) view.openSort()
+      })
+      Qt.callLater(function () { if (importSheet.item) importSheet.item.focusFirst() })
+    }
+  }
+
+  Loader {
+    id: sortSheet
+    anchors.top: parent.top
+    anchors.right: parent.right
+    width: Math.min(parent.width, Style.space(620))
+    active: false
+    z: 10
+    source: "../components/SortPayeesSheet.qml"
+    onLoaded: {
+      item.app = view.app
+      item.closed.connect(view.closeSort)
+      Qt.callLater(function () { if (sortSheet.item) sortSheet.item.focusFirst() })
     }
   }
 }

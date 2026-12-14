@@ -539,7 +539,7 @@
     "manage.everyTime": "每次",
     "manage.until": "直到 %1",
     "manage.by": "由 %1",
-    "manage.footPayees": "j k 移动   Enter 重命名、别名、合并或删除   Tab 汇率",
+    "manage.footPayees": "j k 移动   Enter 重命名、别名、合并或删除   u 整理未分类   Tab 汇率",
     "manage.footAlerts": "j k 移动   a 启用   Enter 修改   x 停用   Tab 类别",
     "manage.footRates": "j k 移动   Enter 日期   a 添加   x 删除   Tab 类别   汇率是你自己输入的，或是设置中立即获取所记录的",
     "manage.footCats": "j k 移动   Enter 编辑   a 新建   x 归档或恢复   / 搜索   Tab 收款方",

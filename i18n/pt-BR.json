@@ -516,7 +516,7 @@
     "manage.everyTime": "sempre",
     "manage.until": "até %1",
     "manage.by": "por %1",
-    "manage.footPayees": "j k mover   Enter renomear, apelidar, incorporar ou remover   Tab taxas",
+    "manage.footPayees": "j k mover   Enter renomear, apelidar, incorporar ou remover   u organizar sem categoria   Tab taxas",
     "manage.footAlerts": "j k mover   a armar   Enter alterar   x desarmar   Tab categorias",
     "manage.footRates": "j k mover   Enter datas   a adicionar   x remover   Tab categorias   a taxa é o que você insere, ou o que Buscar agora registrou",
     "manage.footCats": "j k mover   Enter editar   a nova   x arquivar ou restaurar   / buscar   Tab beneficiários",

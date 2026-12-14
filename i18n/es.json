@@ -539,7 +539,7 @@
     "manage.everyTime": "siempre",
     "manage.until": "hasta %1",
     "manage.by": "por %1",
-    "manage.footPayees": "j k mover   Enter renombrar, alias, fusionar o eliminar   Tab tipos",
+    "manage.footPayees": "j k mover   Enter renombrar, alias, fusionar o eliminar   u ordenar sin categoría   Tab tipos",
     "manage.footAlerts": "j k mover   a armar   Enter cambiar   x desarmar   Tab categorías",
     "manage.footRates": "j k mover   Enter fechas   a añadir   x eliminar   Tab categorías   un tipo es lo que tú pones, o lo que registró Buscar ahora en Ajustes",
     "manage.footCats": "j k mover   Enter editar   a nueva   x archivar o restaurar   / buscar   Tab beneficiarios",
