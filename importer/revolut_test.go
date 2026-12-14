@@ -238,3 +238,16 @@ func TestOpeningBalancesHoldWhenTheExportIsGroupedByProduct(t *testing.T) {
 		t.Errorf("openings = %v, want Revolut 50000 and Pockets 10000", got)
 	}
 }
+
+func TestOnlyCardPaymentsMayPairWithAWalletTopUp(t *testing.T) {
+	p := parseRevolut(t, ""+
+		"Card Payment,Savings,2026-11-03 15:00:10,2026-11-03 15:00:11,Steam,-17.99,0.00,AUD,COMPLETED,182.01\n"+
+		"Transfer,Current,2026-11-04 09:00:00,2026-11-04 09:00:01,Energy Co,-17.99,0.00,AUD,COMPLETED,482.01\n"+
+		"Transfer,Current,2026-11-05 10:00:00,2026-11-05 10:00:01,Revpoints Spare change,-0.50,0.05,AUD,COMPLETED,481.46\n")
+
+	for i, want := range []string{domain.MatchCardPayment, "", ""} {
+		if p.Entries[i].Match != want {
+			t.Errorf("%s match = %q, want %q", p.Entries[i].Payee, p.Entries[i].Match, want)
+		}
+	}
+}

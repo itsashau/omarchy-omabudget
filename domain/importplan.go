@@ -1,5 +1,18 @@
 package domain
 
+// CardTopUpAccount holds money a wallet such as PayPal took from a card
+// until the card's own export shows where it came from. Once both exports
+// are in, every top-up has been re-pointed to its card's account and this
+// account is back to zero; what it still holds has not been matched.
+const CardTopUpAccount = "Card top-ups to match"
+
+// Match marks the entries that may pair across two exports: a wallet's
+// top-up from a card, and the card's payment to that wallet.
+const (
+	MatchCardTopUp   = "card-topup"
+	MatchCardPayment = "card-payment"
+)
+
 // ImportPlan is everything one bank export implies: the accounts its rows
 // land on, one entry per transaction, and the rows left out. The importer
 // package builds it from a file; Ledger.Import applies it.
@@ -8,6 +21,9 @@ type ImportPlan struct {
 	Accounts []ImportAccount `json:"accounts"`
 	Entries  []ImportEntry   `json:"entries"`
 	Skipped  []ImportSkip    `json:"skipped"`
+	// Flagged rows are imported but worth a look: a row type the parser
+	// does not know yet, booked by its sign.
+	Flagged []ImportSkip `json:"flagged,omitempty"`
 }
 
 // ImportAccount is one the export's rows land on, named the way the ledger
@@ -41,6 +57,9 @@ type ImportEntry struct {
 	// Description is the bank's own wording for the row.
 	Description string `json:"description,omitempty"`
 	Notes       string `json:"notes,omitempty"`
+	// Match is MatchCardTopUp or MatchCardPayment where the entry may pair
+	// with one from another bank's export.
+	Match string `json:"match,omitempty"`
 }
 
 // ImportSkip is a row the plan leaves out, and why.

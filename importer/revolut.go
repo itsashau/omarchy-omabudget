@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"bufio"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -124,6 +125,10 @@ func ParseRevolut(r io.Reader) (Plan, error) {
 				Payee: r.description, Description: r.description, Notes: r.feeNote,
 			}
 			switch {
+			case r.typ == "Card Payment":
+				// May be a wallet top-up (PayPal) that the wallet's own
+				// export names the real merchant for.
+				e.Match = domain.MatchCardPayment
 			case r.typ == "Interest":
 				// Each day's row names its date; one payee for all of them.
 				e.Payee = "Revolut"
@@ -272,9 +277,15 @@ func (r tableRow) errorf(format string, args ...any) error {
 }
 
 // readTable reads a CSV whose first line names the columns, and checks the
-// ones wanted are there. A byte order mark before the header is ignored.
+// ones wanted are there.
 func readTable(r io.Reader, want []string) ([]tableRow, error) {
-	cr := csv.NewReader(r)
+	// A byte order mark before the header (PayPal writes one) would sit in
+	// front of the first quote, which the CSV reader refuses; drop it first.
+	br := bufio.NewReader(r)
+	if bom, err := br.Peek(3); err == nil && string(bom) == "\ufeff" {
+		br.Discard(3)
+	}
+	cr := csv.NewReader(br)
 	cr.FieldsPerRecord = -1
 	header, err := cr.Read()
 	if err != nil {
@@ -282,7 +293,7 @@ func readTable(r io.Reader, want []string) ([]tableRow, error) {
 	}
 	index := map[string]int{}
 	for i, h := range header {
-		index[strings.TrimSpace(strings.TrimPrefix(h, "\ufeff"))] = i
+		index[strings.TrimSpace(h)] = i
 	}
 	var missing []string
 	for _, c := range want {
