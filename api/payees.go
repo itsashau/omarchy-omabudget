@@ -107,3 +107,38 @@ func (s *Server) handleRemovePayee(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, s.logger, http.StatusOK, map[string]string{"removed": id})
 }
+
+// handleUncategorisedPayees lists what is left to sort, payee by payee.
+func (s *Server) handleUncategorisedPayees(w http.ResponseWriter, r *http.Request) {
+	l, ok := s.ledgerOr(w)
+	if !ok {
+		return
+	}
+	list, err := l.UncategorisedPayees(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, list)
+}
+
+// handleSortPayee makes a category the payee's default and books its
+// uncategorised rows going that way to it.
+func (s *Server) handleSortPayee(w http.ResponseWriter, r *http.Request) {
+	l, ok := s.ledgerOr(w)
+	if !ok {
+		return
+	}
+	var in struct {
+		Category string `json:"category"`
+	}
+	if !s.decode(w, r, &in) {
+		return
+	}
+	n, err := l.CategorisePayee(r.Context(), r.PathValue("id"), in.Category)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, s.logger, http.StatusOK, map[string]int64{"sorted": n})
+}

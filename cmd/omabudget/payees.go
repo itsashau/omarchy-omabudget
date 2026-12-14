@@ -12,6 +12,7 @@ import (
 
 	"github.com/karamble/omarchy-omabudget/client"
 	"github.com/karamble/omarchy-omabudget/domain"
+	"github.com/karamble/omarchy-omabudget/money"
 )
 
 // payees lists who money went to, spec 1.5. A payee is made by naming one on
@@ -22,9 +23,12 @@ import (
 //	omabudget payee alias "Whole Foods" WFM
 //	omabudget payee merge "WFM 123" "Whole Foods"
 //	omabudget payee category "Whole Foods" Groceries
+//	omabudget payees -uncategorised
+//	omabudget payee sort "Whole Foods" Groceries
 func runPayees(args []string) error {
 	fs := flag.NewFlagSet("payees", flag.ExitOnError)
 	c := bind(fs)
+	uncategorised := fs.Bool("uncategorised", false, "only payees with rows left to sort, most money first")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -34,6 +38,29 @@ func runPayees(args []string) error {
 	}
 	ctx, cancel := timeout()
 	defer cancel()
+	if *uncategorised {
+		var left []domain.UncategorisedPayee
+		if err := cl.Do(ctx, "GET", "/api/payees/uncategorised", nil, &left); err != nil {
+			return err
+		}
+		if c.json {
+			return client.PrintJSON(left)
+		}
+		if len(left) == 0 {
+			fmt.Println("nothing left to sort")
+			return nil
+		}
+		tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(tw, "PAYEE\tROWS\tTOTAL\t")
+		for _, p := range left {
+			fmt.Fprintf(tw, "%s\t%d\t%s\t%s\n", p.Name, p.Count, money.New(p.Total, "").Format(), p.Kind)
+		}
+		if err := tw.Flush(); err != nil {
+			return err
+		}
+		fmt.Println("sort one: omabudget payee sort <payee> <category>")
+		return nil
+	}
 	var list []domain.Payee
 	if err := cl.Do(ctx, "GET", "/api/payees", nil, &list); err != nil {
 		return err
@@ -55,7 +82,7 @@ func runPayees(args []string) error {
 
 func runPayee(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: omabudget payee rename|category|notes|alias|unalias|merge|remove ...")
+		return errors.New("usage: omabudget payee rename|category|sort|notes|alias|unalias|merge|remove ...")
 	}
 	verb, rest := args[0], args[1:]
 	switch verb {
@@ -71,6 +98,8 @@ func runPayee(args []string) error {
 		return payeeEdit(rest, "unalias", func(v string, in map[string]any) { in["removeAlias"] = v })
 	case "merge":
 		return payeeEdit(rest, "merge", func(v string, in map[string]any) { in["mergeInto"] = v })
+	case "sort":
+		return runPayeeSort(rest)
 	case "remove":
 		return runPayeeRemove(rest)
 	case "list":
@@ -176,4 +205,40 @@ func payeeID(ctx context.Context, cl *client.Client, ref string) (string, error)
 		}
 	}
 	return ref, nil
+}
+
+// runPayeeSort makes a category the payee's default and books the payee's
+// uncategorised rows going that way to it.
+func runPayeeSort(args []string) error {
+	fs := flag.NewFlagSet("payee sort", flag.ExitOnError)
+	c := bind(fs)
+	positional, err := parseMixed(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) != 2 {
+		return errors.New("usage: omabudget payee sort <payee> <category>")
+	}
+	cl, err := c.dial()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := timeout()
+	defer cancel()
+	id, err := payeeID(ctx, cl, positional[0])
+	if err != nil {
+		return err
+	}
+	var out struct {
+		Sorted int64 `json:"sorted"`
+	}
+	if err := cl.Do(ctx, "POST", "/api/payees/"+url.PathEscape(id)+"/sort",
+		map[string]string{"category": positional[1]}, &out); err != nil {
+		return err
+	}
+	if c.json {
+		return client.PrintJSON(out)
+	}
+	fmt.Printf("%s now books to %s; %d row(s) sorted\n", positional[0], positional[1], out.Sorted)
+	return nil
 }

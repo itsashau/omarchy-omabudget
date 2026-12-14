@@ -62,6 +62,9 @@ planning:
                       file a rate the fetch held
   rate sources        where a fetch can read from, and who answers
   payees              who money went to; payee rename|category|alias|unalias|merge|remove
+  payees -uncategorised
+                      payees with rows left to sort; payee sort <payee> <category>
+                      makes it the default and books those rows to it
 
   report spending     categories ranked against the period before; -period, or -from and -to
   report metrics      average per day, projected period end, runway, fixed share

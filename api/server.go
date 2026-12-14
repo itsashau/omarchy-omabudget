@@ -110,6 +110,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/categories/translate", s.handleTranslateCategories)
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("GET /api/payees", s.handlePayees)
+	mux.HandleFunc("GET /api/payees/uncategorised", s.handleUncategorisedPayees)
+	mux.HandleFunc("POST /api/payees/{id}/sort", s.handleSortPayee)
 	mux.HandleFunc("PUT /api/payees/{id}", s.handleUpdatePayee)
 	mux.HandleFunc("DELETE /api/payees/{id}", s.handleRemovePayee)
 	mux.HandleFunc("GET /api/rates", s.handleRates)
